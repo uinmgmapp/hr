@@ -1,0 +1,16 @@
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters input,.filters select{padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0}
+.filters input{flex:1 1 220px}
+.linkbox{width:100%;font-family:var(--f-mono);font-size:12px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.code6{font-size:34px;letter-spacing:8px;font-weight:600;font-family:var(--f-mono);text-align:center;padding:12px 0}
+.balrow{display:grid;grid-template-columns:1.6fr repeat(4,1fr) 90px;gap:6px;align-items:center;margin-bottom:6px}
+.balrow input{min-width:0;padding:4px 6px}
+.balrow.head{font-size:12px;color:var(--mut)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
+.task.done .tt2{text-decoration:line-through;opacity:.6}
+.task input[type=checkbox]{margin-top:3px}
+.tt2{flex:1}
+@media (max-width:700px){.balrow{grid-template-columns:1fr 1fr 1fr}.balrow.head{display:none}}
+button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
+button.kpi:hover{border-color:var(--acc-line)}
+.kpi.red .v{color:var(--red)}.kpi.red{box-shadow:inset 3px 0 0 var(--red)}
