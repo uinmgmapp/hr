@@ -114,7 +114,7 @@ function render() {
   if (tab === 'attendance') acts.push(h('button', { class: 'btn', onclick: () => addPunch() }, '+ ' + tx('addPunch')));
   const view = shell({
     root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'hr',
-    groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
+    brand: tx('title'), groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
       work: { href: undefined, onclick: () => goTab('work'), count: waiting || undefined } }),
     title: tx(tab), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
     tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
