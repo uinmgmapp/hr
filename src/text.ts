@@ -1,6 +1,7 @@
 import { lang } from './shared/i18n';
 
 const en = {
+  photo: 'Photo', photoHelp: 'Shown on the employee ID card in the field app. A portrait photo works best.', photoAdd: 'Add photo', photoChange: 'Change photo',
   title: 'HR', dashboard: 'Dashboard', work: 'My work', people: 'People', leave: 'Leave', lifecycle: 'Joining and leaving',
   requests: 'Change requests', attendance: 'Attendance',
   noAccess: 'Only HR and admins can open this platform.',
@@ -39,6 +40,7 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
+  photo: 'รูปถ่าย', photoHelp: 'แสดงบนบัตรพนักงานในแอปภาคสนาม ใช้รูปแนวตั้งจะดีที่สุด', photoAdd: 'เพิ่มรูป', photoChange: 'เปลี่ยนรูป',
   title: 'บุคคล', dashboard: 'แดชบอร์ด', work: 'งานของฉัน', people: 'พนักงาน', leave: 'การลา', lifecycle: 'การเข้าและออกงาน',
   requests: 'คำขอแก้ไขข้อมูล', attendance: 'การลงเวลา',
   noAccess: 'เฉพาะฝ่ายบุคคลและผู้ดูแลระบบเท่านั้นที่เปิดระบบนี้ได้',

@@ -14,6 +14,7 @@ type Emp = {
   id: string; employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string; phone: string | null;
   unit_id: string | null; position: string | null; supervisor_id: string | null; status: string; joined_on: string | null; left_on: string | null;
   has_account: boolean; employment_type: string | null; probation_end: string | null; contract_end: string | null; site_id: string | null;
+  photo_path: string | null;
 };
 type Ref = { id: string; code: string; name: string };
 type Acc = { employee_id: string; platform: string; role: string };
@@ -190,7 +191,9 @@ function showPerson(e: Emp) {
   const fsel = h('select', { disabled: e.status === 'left' || undefined, onchange: async () => {
     try { await act('hr_set_field_access', { p_employee: e.id, p_role: fsel.value || null }); toast(tx('saved')); await loadAll(); } catch { fsel.value = fieldRole; }
   } }, opt('', tx('noField'), !fieldRole), opt('worker', tx('worker'), fieldRole === 'worker'), opt('supervisor', tx('fsupervisor'), fieldRole === 'supervisor'));
+  const photo = photoBlock(e);
   const { close } = sheet(e.full_name, [
+    photo,
     h('div', { class: 'row' }, statusPill(e), h('span', { class: 'pill' }, e.has_account ? tx('hasAccount') : tx('noAccount')),
       e.employment_type ? h('span', { class: 'pill' }, tx(e.employment_type as TKey)) : null),
     h('div', { class: 'fg' },
@@ -269,6 +272,54 @@ function editPerson(e?: Emp) {
       render(); if (fresh) showPerson(fresh);
     } catch { /* shown */ }
   });
+}
+
+// ---------- staff photo (for the ID card) ----------
+function photoBlock(e: Emp) {
+  const box = h('div', { class: 'photo' });
+  const file = h('input', { type: 'file', accept: 'image/*', class: 'print-only' });
+  const draw = async () => {
+    let img: Node = h('div', { class: 'ph0' }, e.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase());
+    if (e.photo_path) {
+      const { data } = await sb.storage.from('staff-photos').download(e.photo_path);
+      if (data) img = h('img', { src: URL.createObjectURL(data), alt: e.full_name });
+    }
+    mount(box, img, h('div', null,
+      h('div', { class: 'sm b' }, tx('photo')), h('div', { class: 'xs mut' }, tx('photoHelp')),
+      e.status === 'left' ? null : h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'btn sm', onclick: () => file.click() }, e.photo_path ? tx('photoChange') : tx('photoAdd')),
+        e.photo_path ? h('button', { type: 'button', class: 'btn sm ghost', onclick: async () => {
+          if (!(await ensureMfa(root, render))) return;
+          await sb.storage.from('staff-photos').remove([e.photo_path!]);
+          try { await act('hr_set_photo', { p_employee: e.id, p_path: null }); e.photo_path = null; toast(tx('saved')); draw(); await loadAll(); } catch { /* shown */ }
+        } }, tx('remove')) : null)), file);
+  };
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    if (!(await ensureMfa(root, render))) return;
+    try {
+      const blob = await toJpeg(f);
+      const path = `${e.id}.jpg`;
+      const { error } = await sb.storage.from('staff-photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+      if (error) { toast(errText(error), 'err'); return; }
+      await act('hr_set_photo', { p_employee: e.id, p_path: path });
+      e.photo_path = path; toast(tx('saved')); draw(); await loadAll();
+    } catch (err) { if ((err as Error)?.message !== 'mfa') toast(errText(err), 'err'); }
+  });
+  draw();
+  return box;
+}
+
+/** Crops to a 3:4 portrait and shrinks to 600 x 800 JPEG, so photos stay small. */
+async function toJpeg(f: File): Promise<Blob> {
+  const bmp = await createImageBitmap(f);
+  const want = 3 / 4, W = 600, H = 800;
+  let sw = bmp.width, sh = bmp.height;
+  if (sw / sh > want) sw = sh * want; else sh = sw / want;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  c.getContext('2d')!.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, W, H);
+  return new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('Could not read the picture.'))), 'image/jpeg', 0.85));
 }
 
 // ---------- invites ----------
