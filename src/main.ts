@@ -14,7 +14,7 @@ type Emp = {
   id: string; employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string; phone: string | null;
   unit_id: string | null; position: string | null; supervisor_id: string | null; status: string; joined_on: string | null; left_on: string | null;
   has_account: boolean; employment_type: string | null; probation_end: string | null; contract_end: string | null; site_id: string | null;
-  photo_path: string | null;
+  photo_path: string | null; shift_id: string | null;
 };
 type Ref = { id: string; code: string; name: string };
 type Acc = { employee_id: string; platform: string; role: string };
@@ -27,7 +27,9 @@ type Tpl = { id: string; kind: 'join' | 'leave'; title: string; title_th: string
 type CReq = { id: string; employee_id: string; employee_name: string; field: string; old_value: string | null; new_value: string; status: string; created_at: string };
 type Hol = { day: string; name: string; name_th: string | null };
 type Punch = { id: string; employee_id: string; employee_name: string; kind: 'in' | 'out'; site_id: string | null; site_name: string | null; method: string;
-  inside_fence: boolean; device_time: string; offline: boolean; note: string | null; voided: boolean; void_reason: string | null };
+  inside_fence: boolean; device_time: string; offline: boolean; note: string | null; voided: boolean; void_reason: string | null;
+  work_date: string | null; late_min: number | null; early_min: number | null };
+type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[]; is_default: boolean; active: boolean };
 type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
 
 const TABS = ['dashboard', 'work', 'people', 'leave', 'lifecycle', 'requests', 'attendance'] as const;
@@ -38,7 +40,7 @@ const root = document.getElementById('app')!;
 let me: Whoami;
 let tab: Tab = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as Tab : 'dashboard';
 let emps: Emp[] = [], units: Ref[] = [], sites: Ref[] = [], access: Acc[] = [], types: LType[] = [], leaveReqs: LReq[] = [];
-let tasks: Task[] = [], tpls: Tpl[] = [], creqs: CReq[] = [], hols: Hol[] = [];
+let tasks: Task[] = [], tpls: Tpl[] = [], creqs: CReq[] = [], hols: Hol[] = [], shifts: Shift[] = [];
 let filt = { q: '', status: 'current', unit: '' };
 let holYear = new Date().getFullYear();
 let attDay = new Date().toISOString().slice(0, 10);
@@ -83,7 +85,7 @@ async function start() {
 }
 
 async function loadAll() {
-  const [e, u, s, a, lt, lr, tk, tp, cr, hl] = await Promise.all([
+  const [e, u, s, a, lt, lr, tk, tp, cr, hl, sf] = await Promise.all([
     sb.from('employees').select('*').order('full_name'),
     sb.from('units').select('id, code, name').order('name'),
     sb.from('sites').select('id, code, name').order('code'),
@@ -94,10 +96,11 @@ async function loadAll() {
     sb.from('lifecycle_templates').select('*').order('kind').order('sort'),
     sb.from('change_requests').select('*').order('created_at', { ascending: false }).limit(200),
     sb.from('holidays').select('*').order('day'),
+    sb.from('shifts').select('*').order('start_time'),
   ]);
   emps = (e.data ?? []) as Emp[]; units = (u.data ?? []) as Ref[]; sites = (s.data ?? []) as Ref[]; access = (a.data ?? []) as Acc[];
   types = (lt.data ?? []) as LType[]; leaveReqs = (lr.data ?? []) as LReq[]; tasks = (tk.data ?? []) as Task[]; tpls = (tp.data ?? []) as Tpl[];
-  creqs = (cr.data ?? []) as CReq[]; hols = (hl.data ?? []) as Hol[];
+  creqs = (cr.data ?? []) as CReq[]; hols = (hl.data ?? []) as Hol[]; shifts = (sf.data ?? []) as Shift[];
 }
 async function refresh() { await loadAll(); render(); }
 
@@ -202,6 +205,7 @@ function showPerson(e: Emp) {
       row(tx('site'), sites.find((s) => s.id === e.site_id)?.name), row(tx('joined'), d(e.joined_on)),
       row(tx('probationEnd'), d(e.probation_end)), row(tx('contractEnd'), d(e.contract_end)), row(tx('lastDay'), d(e.left_on))),
     h('div', { class: 'dsec' }, tx('fieldApp')), field(tx('fieldApp'), fsel, { help: tx('accessNote') }),
+    field(tx('shift'), shiftSel(e)),
     h('div', { class: 'dsec' }, tx('balance')), bal,
     mine.length ? [h('div', { class: 'dsec' }, tx('checklist')), taskList(mine, false)] : null,
   ] as Node[], [
@@ -272,6 +276,15 @@ function editPerson(e?: Emp) {
       render(); if (fresh) showPerson(fresh);
     } catch { /* shown */ }
   });
+}
+
+function shiftLabel(x: Shift) { return `${x.code} · ${lang === 'th' && x.name_th ? x.name_th : x.name} · ${x.start_time.slice(0, 5)}–${x.end_time.slice(0, 5)}`; }
+function shiftSel(e: Emp) {
+  const def = shifts.find((x) => x.is_default && x.active);
+  const sel = h('select', { disabled: e.status === 'left' || undefined, onchange: async () => {
+    try { await act('hr_set_shift', { p_employee: e.id, p_shift: sel.value || null }); e.shift_id = sel.value || null; toast(tx('saved')); await loadAll(); } catch { sel.value = e.shift_id ?? ''; }
+  } }, opt('', def ? `${tx('defaultShift')} (${def.code})` : tx('none'), !e.shift_id), shifts.filter((x) => x.active || x.id === e.shift_id).map((x) => opt(x.id, shiftLabel(x), x.id === e.shift_id)));
+  return sel;
 }
 
 // ---------- staff photo (for the ID card) ----------
@@ -525,16 +538,59 @@ function attendanceView() {
     if (error) { mount(box, h('div', { class: 'empty' }, errText(error))); return; }
     const list = (data ?? []) as Punch[];
     mount(box, card(`${tx('attendance')} · ${d(attDay)} (${list.length})`, list.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
-      h('thead', null, h('tr', null, [tx('name'), tx('time'), '', tx('site'), tx('fence'), ''].map((x) => h('th', null, x)))),
+      h('thead', null, h('tr', null, [tx('name'), tx('time'), '', tx('site'), tx('fence'), tx('lateEarly'), ''].map((x) => h('th', null, x)))),
       h('tbody', null, list.map((p) => h('tr', { class: p.voided ? 'mut' : '' },
         h('td', null, p.employee_name, p.note ? h('div', { class: 'xs mut' }, p.note) : null),
         h('td', null, new Date(p.device_time).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' })),
         h('td', null, h('span', { class: `pill ${p.kind === 'in' ? 'grn' : ''}` }, p.kind === 'in' ? tx('clockIn') : tx('clockOut'))),
         h('td', { class: 'sm' }, p.site_name ?? ''), h('td', null, p.method === 'none' ? '—' : p.inside_fence ? tx('yes') : h('span', { class: 'pill amb' }, tx('no'))),
+        h('td', null, p.late_min ? h('span', { class: 'pill amb' }, `${tx('late')} ${p.late_min}′`) : p.early_min ? h('span', { class: 'pill amb' }, `${tx('early')} ${p.early_min}′`) : ''),
         h('td', null, p.voided ? h('span', { class: 'pill' }, `${tx('voided')}: ${p.void_reason ?? ''}`)
           : p.employee_id === me.employee!.id ? null : h('button', { class: 'btn sm ghost', onclick: () => voidPunch(p) }, tx('voidEntry')))))))) : h('div', { class: 'empty' }, tx('nothing')), { flush: true }));
   })();
-  return [h('div', { class: 'filters' }, day), box];
+  return [h('div', { class: 'filters' }, day), box, shiftsCard()];
+}
+
+function shiftsCard() {
+  const dayN = (d: number) => new Date(Date.UTC(2024, 0, d)).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short' });
+  return card(tx('shifts'), [
+    h('div', { class: 'mut sm' }, tx('shiftsHelp')),
+    shifts.length ? h('ul', { class: 'list' }, shifts.map((x) => h('li', { class: 'r', onclick: () => editShift(x) },
+      h('div', { class: 'grow' }, h('div', { class: x.active ? '' : 'mut' }, shiftLabel(x), x.is_default ? [' ', h('span', { class: 'pill grn' }, tx('defaultShift'))] : null),
+        h('div', { class: 'xs mut' }, `${x.days.map(dayN).join(' ')} · ${tx('grace')} ${x.grace_min}′ · ${emps.filter((e) => e.shift_id === x.id && e.status !== 'left').length} ${tx('people').toLowerCase()}`))))) : h('div', { class: 'empty' }, tx('nothing')),
+  ], { acts: [h('button', { class: 'btn sm', onclick: () => editShift() }, '+ ' + tx('addShift'))] });
+}
+
+function editShift(x?: Shift) {
+  const f = {
+    code: h('input', { value: x?.code ?? '', required: true, pattern: '[A-Za-z0-9_\\-]{1,12}', autocapitalize: 'characters' }),
+    name: h('input', { value: x?.name ?? '', required: true }), name_th: h('input', { value: x?.name_th ?? '' }),
+    start_time: h('input', { type: 'time', required: true, value: x?.start_time?.slice(0, 5) ?? '08:30' }),
+    end_time: h('input', { type: 'time', required: true, value: x?.end_time?.slice(0, 5) ?? '17:30' }),
+    grace_min: h('input', { type: 'number', min: 0, max: 240, value: x?.grace_min ?? 15 }),
+    early_min: h('input', { type: 'number', min: 0, max: 240, value: x?.early_min ?? 0 }),
+    is_default: h('select', null, opt('false', tx('no'), !x?.is_default), opt('true', tx('yes'), Boolean(x?.is_default))),
+    active: h('select', null, opt('true', tx('yes'), x?.active !== false), opt('false', tx('no'), x?.active === false)),
+  };
+  const days = x?.days ?? [1, 2, 3, 4, 5];
+  const boxes = [1, 2, 3, 4, 5, 6, 7].map((d) => {
+    const cb = h('input', { type: 'checkbox', checked: days.includes(d) || undefined, value: String(d) });
+    return h('label', { class: 'daychk' }, cb, new Date(Date.UTC(2024, 0, d)).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short' }));
+  });
+  const { close } = sheet(x ? `${tx('edit')} · ${x.code}` : tx('addShift'), [
+    h('div', { class: 'mut sm' }, tx('shiftsHelp')),
+    h('div', { class: 'fg' }, field(tx('code'), f.code), field(tx('name'), f.name), field(tx('nameTh'), f.name_th),
+      field(tx('shiftStart'), f.start_time), field(tx('shiftEnd'), f.end_time), field(tx('grace'), f.grace_min, { help: tx('graceHelp') }),
+      field(tx('earlyTol'), f.early_min), field(tx('defaultShift'), f.is_default, { help: tx('defaultHelp') }), field(tx('inUse'), f.active)),
+    field(tx('workDays'), h('div', { class: 'row' }, boxes), { full: true }),
+  ], [
+    x ? h('button', { type: 'button', class: 'btn', onclick: async () => { try { await act('hr_save_shift', { p: { id: x.id, delete: true } }); close(); await refresh(); } catch { /* shown */ } } }, tx('remove')) : null,
+    h('button', { type: 'submit', class: 'btn p' }, tx('save'))] as Node[], async () => {
+    const p: Record<string, unknown> = { id: x?.id ?? null };
+    for (const [k, el] of Object.entries(f)) p[k] = (el as HTMLInputElement).value.trim();
+    p.days = boxes.map((b) => b.querySelector('input')!).filter((i) => i.checked).map((i) => Number(i.value));
+    try { await act('hr_save_shift', { p }); close(); toast(tx('saved')); await refresh(); } catch { /* shown */ }
+  });
 }
 
 function voidPunch(p: Punch) {
