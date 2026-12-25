@@ -32,7 +32,7 @@ type Punch = { id: string; employee_id: string; employee_name: string; kind: 'in
 type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[]; is_default: boolean; active: boolean };
 type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
 
-const TABS = ['dashboard', 'work', 'people', 'leave', 'lifecycle', 'requests', 'attendance'] as const;
+const TABS = ['dashboard', 'work', 'people', 'leave', 'lifecycle', 'requests', 'attendance', 'settings'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -42,6 +42,7 @@ let tab: Tab = (TABS as readonly string[]).includes(location.hash.slice(1)) ? lo
 let emps: Emp[] = [], units: Ref[] = [], sites: Ref[] = [], access: Acc[] = [], types: LType[] = [], leaveReqs: LReq[] = [];
 let tasks: Task[] = [], tpls: Tpl[] = [], creqs: CReq[] = [], hols: Hol[] = [], shifts: Shift[] = [];
 let filt = { q: '', status: 'current', unit: '' };
+let probDays = 119;
 let holYear = new Date().getFullYear();
 let attDay = new Date().toISOString().slice(0, 10);
 
@@ -85,6 +86,8 @@ async function start() {
 }
 
 async function loadAll() {
+  const hs = await sb.rpc('hr_settings');
+  if (!hs.error && hs.data) probDays = Number((hs.data as Record<string, unknown>)['hr.probation_days'] ?? 119) || 119;
   const [e, u, s, a, lt, lr, tk, tp, cr, hl, sf] = await Promise.all([
     sb.from('employees').select('*').order('full_name'),
     sb.from('units').select('id, code, name').order('name'),
@@ -124,7 +127,7 @@ function render() {
     tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: tx(k), onclick: () => goTab(k) })),
   });
   mount(view, tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'people' ? peopleView()
-    : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : attendanceView());
+    : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : tab === 'settings' ? settingsView() : attendanceView());
 }
 
 // ---------- dashboard ----------
@@ -253,12 +256,20 @@ function editPerson(e?: Emp) {
     joined_on: h('input', { type: 'date', value: e?.joined_on ?? '' }), probation_end: h('input', { type: 'date', value: e?.probation_end ?? '' }),
     contract_end: h('input', { type: 'date', value: e?.contract_end ?? '' }),
   };
-  // probation of 119 days by default (Thai labour law limit before severance applies)
-  f.joined_on.addEventListener('change', () => {
-    if (!f.probation_end.value && f.joined_on.value && (f.employment_type.value === 'probation' || !e)) {
-      const dt = new Date(f.joined_on.value); dt.setDate(dt.getDate() + 118); f.probation_end.value = dt.toISOString().slice(0, 10);
-    }
-  });
+  // Probation ends = Start date + the probation length in HR > Settings (119 days by default, counting the start day).
+  // Fill only once the start date has a full year, so a half-typed year (like 0002) never fills a wrong date.
+  let auto = false;
+  const fillProbation = () => {
+    const v = f.joined_on.value, y = Number(v.slice(0, 4));
+    if (!v || y < 1950 || y > 2200) return;
+    if (f.probation_end.value && !auto) return;
+    if (!(f.employment_type.value === 'probation' || !e || auto)) return;
+    const dt = new Date(v + 'T00:00:00Z'); dt.setUTCDate(dt.getUTCDate() + probDays - 1);
+    f.probation_end.value = dt.toISOString().slice(0, 10); auto = true;
+  };
+  f.joined_on.addEventListener('change', fillProbation); f.joined_on.addEventListener('blur', fillProbation);
+  f.employment_type.addEventListener('change', fillProbation);
+  f.probation_end.addEventListener('input', () => { auto = false; });
   const { close } = sheet(e ? `${tx('edit')} · ${e.full_name}` : tx('add'), [
     h('div', { class: 'mut sm' }, tx('mfa')),
     h('div', { class: 'fg' },
@@ -614,6 +625,16 @@ function addPunch() {
       close(); toast(tx('saved')); attDay = at.value.slice(0, 10); render();
     } catch { /* shown */ }
   });
+}
+
+// ---------- settings ----------
+function settingsView() {
+  const days = h('input', { type: 'number', min: 1, max: 365, value: probDays, required: true });
+  return card(tx('probSettings'), h('form', { onsubmit: async (ev: Event) => {
+    ev.preventDefault();
+    try { await act('hr_settings_save', { p_key: 'hr.probation_days', p_value: Number(days.value) }); toast(tx('saved')); await loadAll(); render(); } catch { /* shown */ }
+  } }, h('div', { class: 'fg' }, field(tx('probDays'), days, { help: tx('probHelp') })),
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, tx('save')))));
 }
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));
