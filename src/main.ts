@@ -611,9 +611,9 @@ function editShift(x?: Shift) {
   } }, tx('copyMon'));
   const { close } = sheet(x ? `${tx('edit')} · ${x.code}` : tx('addShift'), [
     h('div', { class: 'mut sm' }, tx('shiftsHelp')),
-    h('div', { class: 'fg' }, field(tx('code'), f.code), field(tx('name'), f.name), field(tx('nameTh'), f.name_th),
-      field(tx('grace'), f.grace_min, { help: tx('graceHelp') }),
-      field(tx('earlyTol'), f.early_min), field(tx('defaultShift'), f.is_default, { help: tx('defaultHelp') }), field(tx('inUse'), f.active)),
+    h('div', { class: 'fg' }, field(tx('code'), f.code), field(tx('defaultShift'), f.is_default, { help: tx('defaultHelp') }),
+      field(tx('name'), f.name), field(tx('nameTh'), f.name_th),
+      field(tx('grace'), f.grace_min, { help: tx('graceHelp') }), field(tx('earlyTol'), f.early_min), field(tx('inUse'), f.active)),
     h('div', { class: 'dsec' }, tx('workDays')), h('div', { class: 'dayrows' }, rows.map((r) => r.el)), copyMon,
     h('div', { class: 'mut sm' }, tx('dayTimesHelp')),
   ], [
