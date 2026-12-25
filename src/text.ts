@@ -1,6 +1,7 @@
 import { lang } from './shared/i18n';
 
 const en = {
+  licTitle: 'Licences and certificates', licNone: 'None recorded yet.', licExp: 'Expires', licNoExp: 'No expiry', ls_to_check: 'Waiting for check', ls_valid: 'Valid', ls_expiring: 'Expires soon', ls_expired: 'Expired', ls_rejected: 'Turned down',
   shift: 'Shift', shifts: 'Shifts', addShift: 'Add shift', defaultShift: 'Default', shiftStart: 'Starts', shiftEnd: 'Ends', grace: 'Late after (min)', graceHelp: 'Clocking in within this many minutes of the start is not late.', earlyTol: 'Early leave after (min)', defaultHelp: 'Used for anyone without their own shift.', workDays: 'Work days', lateEarly: 'Late / early', late: 'Late', early: 'Early',
   shiftsHelp: 'Each person clocks in and out once per shift day. An end time before the start time makes an overnight shift.',
   photo: 'Photo', photoHelp: 'Shown on the employee ID card in the field app. A portrait photo works best.', photoAdd: 'Add photo', photoChange: 'Change photo',
@@ -42,6 +43,7 @@ const en = {
 };
 type Dict = typeof en;
 const th: Dict = {
+  licTitle: 'ใบอนุญาตและใบรับรอง', licNone: 'ยังไม่มีการบันทึก', licExp: 'หมดอายุ', licNoExp: 'ไม่มีวันหมดอายุ', ls_to_check: 'รอตรวจสอบ', ls_valid: 'ใช้ได้', ls_expiring: 'ใกล้หมดอายุ', ls_expired: 'หมดอายุแล้ว', ls_rejected: 'ไม่รับ',
   shift: 'กะ', shifts: 'กะการทำงาน', addShift: 'เพิ่มกะ', defaultShift: 'ค่าเริ่มต้น', shiftStart: 'เริ่ม', shiftEnd: 'เลิก', grace: 'สายเมื่อเกิน (นาที)', graceHelp: 'ลงเวลาเข้าภายในจำนวนนาทีนี้หลังเวลาเริ่มไม่นับว่าสาย', earlyTol: 'ออกก่อนเมื่อเกิน (นาที)', defaultHelp: 'ใช้กับพนักงานที่ไม่ได้กำหนดกะเอง', workDays: 'วันทำงาน', lateEarly: 'สาย / ออกก่อน', late: 'สาย', early: 'ออกก่อน',
   shiftsHelp: 'แต่ละคนลงเวลาเข้าและออกได้ครั้งเดียวต่อวันกะ หากเวลาเลิกก่อนเวลาเริ่มจะเป็นกะข้ามคืน',
   photo: 'รูปถ่าย', photoHelp: 'แสดงบนบัตรพนักงานในแอปภาคสนาม ใช้รูปแนวตั้งจะดีที่สุด', photoAdd: 'เพิ่มรูป', photoChange: 'เปลี่ยนรูป',

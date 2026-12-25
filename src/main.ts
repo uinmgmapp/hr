@@ -193,6 +193,7 @@ function showPerson(e: Emp) {
   const row = (l: string, v: unknown) => (v === null || v === undefined || v === '' ? null : h('div', { class: 'fl' }, h('label', null, l), h('div', null, String(v))));
   const fieldRole = access.find((a) => a.employee_id === e.id && a.platform === 'field')?.role ?? '';
   const bal = h('div', null, h('div', { class: 'mut sm' }, '…'));
+  const licBox = h('div', null, h('div', { class: 'mut sm' }, '…'));
   const mine = tasks.filter((x) => x.employee_id === e.id);
   const fsel = h('select', { disabled: e.status === 'left' || undefined, onchange: async () => {
     try { await act('hr_set_field_access', { p_employee: e.id, p_role: fsel.value || null }); toast(tx('saved')); await loadAll(); } catch { fsel.value = fieldRole; }
@@ -210,6 +211,7 @@ function showPerson(e: Emp) {
     h('div', { class: 'dsec' }, tx('fieldApp')), field(tx('fieldApp'), fsel, { help: tx('accessNote') }),
     field(tx('shift'), shiftSel(e)),
     h('div', { class: 'dsec' }, tx('balance')), bal,
+    h('div', { class: 'dsec' }, tx('licTitle')), licBox,
     mine.length ? [h('div', { class: 'dsec' }, tx('checklist')), taskList(mine, false)] : null,
   ] as Node[], [
     e.status !== 'left' && !e.has_account ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(e) }, tx('inviteLink')) : null,
@@ -223,6 +225,17 @@ function showPerson(e: Emp) {
     e.status !== 'left' ? h('button', { type: 'button', class: 'btn p', onclick: () => { close(); editPerson(e); } }, tx('edit')) : null,
   ] as Node[]);
   fillBalance(bal, e);
+  fillLicences(licBox, e);
+}
+
+/** Licences and certificates the Training platform keeps for this person. */
+async function fillLicences(box: HTMLElement, e: Emp) {
+  const { data, error } = await sb.from('trn_licences').select('id, name, name_th, issuer, expires_on, live_status').eq('employee_id', e.id).in('status', ['to_check', 'verified', 'rejected']).order('expires_on');
+  if (error) { mount(box, h('div', { class: 'mut sm' }, errText(error))); return; }
+  const rows = (data ?? []) as { name: string; name_th: string | null; issuer: string | null; expires_on: string | null; live_status: string }[];
+  mount(box, rows.length ? h('ul', { class: 'list' }, rows.map((l) => h('li', null, h('div', { class: 'grow' }, h('div', null, lang === 'th' && l.name_th ? l.name_th : l.name),
+    h('div', { class: 'xs mut' }, [l.issuer, l.expires_on ? `${tx('licExp')} ${d(l.expires_on)}` : tx('licNoExp')].filter(Boolean).join(' · '))),
+    h('span', { class: `pill ${l.live_status === 'valid' ? 'grn' : ['expired', 'rejected'].includes(l.live_status) ? 'red' : 'amb'}` }, tx(('ls_' + l.live_status) as TKey))))) : h('div', { class: 'mut sm' }, tx('licNone')));
 }
 
 async function fillBalance(box: HTMLElement, e: Emp) {
