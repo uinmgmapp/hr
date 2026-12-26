@@ -47,7 +47,9 @@ type Tab = typeof TABS[number];
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-let tab: Tab = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as Tab : 'dashboard';
+/** The page in the address: Self/Team in the menu opens the overview, shown as #team (old #dashboard links still work). */
+const hashKey = () => { const k = location.hash.slice(1); return k === 'team' ? 'dashboard' : k; };
+let tab: Tab = (TABS as readonly string[]).includes(hashKey()) ? hashKey() as Tab : 'dashboard';
 let emps: Emp[] = [], units: Ref[] = [], sites: Ref[] = [], access: Acc[] = [], types: LType[] = [], leaveReqs: LReq[] = [];
 let tasks: Task[] = [], tpls: Tpl[] = [], creqs: CReq[] = [], hols: Hol[] = [], shifts: Shift[] = [];
 let filt = { q: '', status: 'current', unit: '' };
@@ -69,7 +71,7 @@ const leaving = (e: Emp) => e.status !== 'left' && Boolean(e.left_on);
 const statusPill = (e: Emp) => e.status === 'left' ? h('span', { class: 'pill' }, tx('left'))
   : leaving(e) ? h('span', { class: 'pill amb' }, `${tx('leaving')} ${d(e.left_on)}`)
   : e.status === 'invited' ? h('span', { class: 'pill amb' }, tx('invited')) : h('span', { class: 'pill grn' }, tx('active'));
-const goTab = (k: Tab) => { tab = k; history.replaceState(null, '', '#' + k); render(); };
+const goTab = (k: Tab) => { tab = k; history.replaceState(null, '', '#' + (k === 'dashboard' ? 'team' : k)); render(); };
 
 async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);
