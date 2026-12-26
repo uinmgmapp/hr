@@ -71,7 +71,7 @@ const leaving = (e: Emp) => e.status !== 'left' && Boolean(e.left_on);
 const statusPill = (e: Emp) => e.status === 'left' ? h('span', { class: 'pill' }, tx('left'))
   : leaving(e) ? h('span', { class: 'pill amb' }, `${tx('leaving')} ${d(e.left_on)}`)
   : e.status === 'invited' ? h('span', { class: 'pill amb' }, tx('invited')) : h('span', { class: 'pill grn' }, tx('active'));
-const goTab = (k: Tab) => { tab = k; history.replaceState(null, '', '#' + (k === 'dashboard' ? 'team' : k)); render(); };
+const goTab = (k: Tab) => { tab = k; history.replaceState(null, '', '#' + k); render(); };
 
 async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);
