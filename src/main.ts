@@ -10,6 +10,13 @@ import { t, lang } from './shared/i18n';
 import { shell, card, field, sheet } from './shared/shell';
 import { navGroups } from './shared/nav';
 import { tx, type TKey } from './text';
+import { pointsAdminView } from './points';
+/** Show a page that loads on its own (Points). */
+function laterNode(pr: Promise<Node[]>): Node {
+  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  pr.then((n) => box.replaceChildren(...n), (e) => box.replaceChildren(h('div', { class: 'banner bad' }, errText(e))));
+  return box;
+}
 
 // ---------- types ----------
 type Emp = {
@@ -34,7 +41,7 @@ type Punch = { id: string; employee_id: string; employee_name: string; kind: 'in
 type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[]; is_default: boolean; active: boolean; day_times?: Record<string, { start: string; end: string }> };
 type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
 
-const TABS = ['dashboard', 'work', 'people', 'units', 'sites', 'leave', 'lifecycle', 'requests', 'attendance', 'settings'] as const;
+const TABS = ['dashboard', 'work', 'people', 'units', 'sites', 'leave', 'lifecycle', 'requests', 'attendance', 'points', 'settings'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -130,7 +137,7 @@ function render() {
   });
   mount(view, tab === 'units' ? [syncCard(root, render), ...unitsView(root, async () => { await loadAll(); render(); })]
     : tab === 'sites' ? sitesView(root, emps, async () => { await loadAll(); render(); }) : tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'people' ? peopleView()
-    : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : tab === 'settings' ? settingsView() : attendanceView());
+    : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : tab === 'settings' ? settingsView() : tab === 'points' ? laterNode(pointsAdminView(root, types, render)) : attendanceView());
 }
 
 // ---------- dashboard ----------

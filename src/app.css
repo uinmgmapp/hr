@@ -22,3 +22,13 @@ button.kpi:hover{border-color:var(--acc-line)}
 .dayrows{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
 .dayrow{display:grid;grid-template-columns:90px 1fr auto 1fr;gap:8px;align-items:center}
 .dayrow input[type=time]:disabled{opacity:.4}
+.ptsrule{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;align-items:center;margin-bottom:6px}
+.ptsrule input{min-width:0;padding:4px 6px}
+.ptsrule.head,.ptsbud.head{font-size:12px;color:var(--mut)}
+.ptsbud{display:grid;grid-template-columns:1.8fr 1fr .7fr .7fr auto;gap:8px;align-items:center;margin-bottom:6px}
+.ptsbud input{min-width:0;padding:4px 6px}
+.ptsbud .red{color:var(--red)}
+.ptsrwi{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc)}
+.ptsfilt{padding:10px 14px 0;margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+@media (max-width:700px){.ptsbud{grid-template-columns:1fr 1fr}.ptsbud.head{display:none}.grid2{grid-template-columns:1fr}}
