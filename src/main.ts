@@ -4,6 +4,7 @@ import './app.css';
 import { sb, whoami, errText, type Whoami } from './shared/supabase';
 import { requireSession, ensureMfa, signOut, notice } from './shared/auth';
 import { unitsView, unitsTitle } from './units';
+import { sitesView, sitesTitle, syncCard } from './sites';
 import { h, mount, toast, fmtDate, fmtDateTime } from './shared/ui';
 import { t, lang } from './shared/i18n';
 import { shell, card, field, sheet } from './shared/shell';
@@ -33,7 +34,7 @@ type Punch = { id: string; employee_id: string; employee_name: string; kind: 'in
 type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[]; is_default: boolean; active: boolean; day_times?: Record<string, { start: string; end: string }> };
 type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
 
-const TABS = ['dashboard', 'work', 'people', 'units', 'leave', 'lifecycle', 'requests', 'attendance', 'settings'] as const;
+const TABS = ['dashboard', 'work', 'people', 'units', 'sites', 'leave', 'lifecycle', 'requests', 'attendance', 'settings'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -124,10 +125,11 @@ function render() {
     root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'hr',
     brand: tx('title'), groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
       work: { href: undefined, onclick: () => goTab('work'), count: waiting || undefined } }),
-    title: tab === 'units' ? unitsTitle() : tx(tab as never), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
-    tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: k === 'units' ? unitsTitle() : tx(k as never), onclick: () => goTab(k) })),
+    title: tab === 'units' ? unitsTitle() : tab === 'sites' ? sitesTitle() : tx(tab as never), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
+    tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: k === 'units' ? unitsTitle() : k === 'sites' ? sitesTitle() : tx(k as never), onclick: () => goTab(k) })),
   });
-  mount(view, tab === 'units' ? unitsView(root, async () => { await loadAll(); render(); }) : tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'people' ? peopleView()
+  mount(view, tab === 'units' ? [syncCard(root, render), ...unitsView(root, async () => { await loadAll(); render(); })]
+    : tab === 'sites' ? sitesView(root, emps, async () => { await loadAll(); render(); }) : tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'people' ? peopleView()
     : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : tab === 'settings' ? settingsView() : attendanceView());
 }
 
