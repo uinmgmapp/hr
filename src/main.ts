@@ -1,7 +1,7 @@
 import './shared/fonts';
 import './shared/styles.css';
 import './app.css';
-import { sb, whoami, errText, type Whoami } from './shared/supabase';
+import { sb, whoami, errText, type Whoami, can } from './shared/supabase';
 import { requireSession, ensureMfa, signOut, notice } from './shared/auth';
 import { unitsView, unitsTitle } from './units';
 import { sitesView, sitesTitle, syncCard } from './sites';
@@ -129,17 +129,27 @@ const openTasks = () => tasks.filter((x) => !x.done_at && emps.find((e) => e.id 
 const lateTasks = () => openTasks().filter((x) => x.due_on && x.due_on < today());
 
 // ---------- layout ----------
+// what the person may do here (Admin > Users Management > Roles & rights)
+const may = (r: string) => can(me, 'hr', r);
+const TAB_RIGHTS: Partial<Record<Tab, string[]>> = {
+  people: ['people.view'], units: ['units.edit', 'people.view'], sites: ['sites.edit', 'people.view'], leave: ['people.view', 'leave.setup'],
+  lifecycle: ['lifecycle.run', 'lifecycle.edit'], requests: ['change.decide'], attendance: ['people.view', 'shift.edit'], points: ['points.view'],
+  settings: ['settings', 'egrc.send'],
+};
+const tabOk = (k: Tab) => k === 'bcp' ? (may('bcp.admin') || bcpCoord) : (TAB_RIGHTS[k] ?? []).length === 0 || (TAB_RIGHTS[k] ?? []).some(may);
+
 function render() {
+  if (!tabOk(tab)) tab = 'dashboard';
   const waiting = waitLeave().length + waitChange().length + lateTasks().length;
   const acts: Node[] = [];
-  if (tab === 'people') acts.push(h('button', { class: 'btn p', onclick: () => editPerson() }, '+ ' + tx('add')));
+  if (tab === 'people' && may('people.edit')) acts.push(h('button', { class: 'btn p', onclick: () => editPerson() }, '+ ' + tx('add')));
   if (tab === 'attendance') acts.push(h('button', { class: 'btn', onclick: () => addPunch() }, '+ ' + tx('addPunch')));
   const view = shell({
     root, active: tab === 'dashboard' ? 'dash' : tab === 'work' ? 'work' : 'hr',
     brand: tx('title'), groups: navGroups(me, '../', { dash: { href: undefined, onclick: () => goTab('dashboard') },
       work: { href: undefined, onclick: () => goTab('work'), count: waiting || undefined } }),
     title: tab === 'units' ? unitsTitle() : tab === 'sites' ? sitesTitle() : tx(tab as never), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
-    tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: k === 'units' ? unitsTitle() : k === 'sites' ? sitesTitle() : tx(k as never), onclick: () => goTab(k) })),
+    tabs: TABS.filter((k) => !SIDE.includes(k) && tabOk(k)).map((k) => ({ key: k, label: k === 'units' ? unitsTitle() : k === 'sites' ? sitesTitle() : tx(k as never), onclick: () => goTab(k) })),
   });
   mount(view, tab === 'units' ? [...unitsView(root, async () => { await loadAll(); render(); })]
     : tab === 'sites' ? sitesView(root, emps, async () => { await loadAll(); render(); }) : tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'people' ? peopleView()
