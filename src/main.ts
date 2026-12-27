@@ -141,7 +141,7 @@ function render() {
     title: tab === 'units' ? unitsTitle() : tab === 'sites' ? sitesTitle() : tx(tab as never), crumb: tx('title'), user: me.employee?.email ?? '', acts, onLang: render, tab,
     tabs: TABS.filter((k) => !SIDE.includes(k)).map((k) => ({ key: k, label: k === 'units' ? unitsTitle() : k === 'sites' ? sitesTitle() : tx(k as never), onclick: () => goTab(k) })),
   });
-  mount(view, tab === 'units' ? [syncCard(root, render), ...unitsView(root, async () => { await loadAll(); render(); })]
+  mount(view, tab === 'units' ? [...unitsView(root, async () => { await loadAll(); render(); })]
     : tab === 'sites' ? sitesView(root, emps, async () => { await loadAll(); render(); }) : tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'people' ? peopleView()
     : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : tab === 'settings' ? settingsView() : tab === 'points' ? laterNode(pointsAdminView(root, types, render)) : tab === 'bcp' ? laterNode(bcpAdminView(root, !!me.access.admin || bcpCoord, render)) : attendanceView());
 }
@@ -681,11 +681,13 @@ function addPunch() {
 // ---------- settings ----------
 function settingsView() {
   const days = h('input', { type: 'number', min: 1, max: 365, value: probDays, required: true });
-  return card(tx('probSettings'), h('form', { onsubmit: async (ev: Event) => {
+  return [card(tx('probSettings'), h('form', { onsubmit: async (ev: Event) => {
     ev.preventDefault();
     try { await act('hr_settings_save', { p_key: 'hr.probation_days', p_value: Number(days.value) }); toast(tx('saved')); await loadAll(); render(); } catch { /* shown */ }
   } }, h('div', { class: 'fg' }, field(tx('probDays'), days, { help: tx('probHelp') })),
-    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, tx('save')))));
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn p' }, tx('save'))))),
+  // moved here from Admin for now (user, 2026-12-27)
+  syncCard(root, render)];
 }
 
 start().catch((e) => mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' }, errText(e), h('button', { class: 'go', onclick: () => location.reload() }, t('retry'))))));

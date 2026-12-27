@@ -16,8 +16,10 @@ type Person = { id: string; full_name: string; status: string };
 const SITE_TYPES = ['Head office', 'Branch office', 'Data centre', 'Co-location / DR site', 'Warehouse', 'Factory / plant', 'Retail outlet', 'Remote / satellite office', 'Other'];
 const SITE_STATUS: [string, 'stActive' | 'stPlanned' | 'stRenovation' | 'stClosed'][] = [['Active', 'stActive'], ['Planned', 'stPlanned'], ['Under renovation', 'stRenovation'], ['Closed', 'stClosed']];
 const T = {
-  en: { sites: 'Sites', note: 'Sites for the whole company. Changes go to eGRC straight away. Facility keeps its own site details (equipment, contacts, landlord) in the Facility app.', add: 'Add site' },
-  th: { sites: 'สถานที่', note: 'สถานที่ของทั้งบริษัท การเปลี่ยนแปลงส่งไปยัง eGRC ทันที ฝ่ายอาคารสถานที่ดูแลรายละเอียดของตนเอง (อุปกรณ์ ผู้ติดต่อ ผู้ให้เช่า) ในแอปอาคารสถานที่', add: 'เพิ่มสถานที่' },
+  en: { sites: 'Sites', note: 'Sites for the whole company. Changes go to eGRC straight away. Facility keeps its own site details (equipment, contacts, landlord) in the Facility app.', add: 'Add site',
+    egrcNote: 'HR sends people, units and sites to eGRC within seconds of each change, and eGRC shows them read only. Field incidents, finished jobs, documents and the call tree go through the same queue.', egrcEvents: 'Other changes sent' },
+  th: { sites: 'สถานที่', note: 'สถานที่ของทั้งบริษัท การเปลี่ยนแปลงส่งไปยัง eGRC ทันที ฝ่ายอาคารสถานที่ดูแลรายละเอียดของตนเอง (อุปกรณ์ ผู้ติดต่อ ผู้ให้เช่า) ในแอปอาคารสถานที่', add: 'เพิ่มสถานที่',
+    egrcNote: 'ฝ่ายบุคคลส่งพนักงาน หน่วยงาน และสถานที่ไปยัง eGRC ภายในไม่กี่วินาทีหลังการแก้ไขแต่ละครั้ง และ eGRC แสดงแบบอ่านอย่างเดียว เหตุการณ์จากภาคสนาม งานที่เสร็จ เอกสาร และผังการติดต่อ ส่งผ่านคิวเดียวกัน', egrcEvents: 'การเปลี่ยนแปลงอื่นที่ส่งแล้ว' },
 } as const;
 const sx = (k: keyof typeof T.en) => T[lang][k];
 export const sitesTitle = () => sx('sites');
@@ -45,7 +47,15 @@ export function syncCard(root: HTMLElement, again: () => void) {
     msg.textContent = d.failed > 0 ? t('egrcSyncFail') : d.sent > 0 ? t('egrcSyncOk') : t('egrcSyncNone');
     if (d.failed > 0) msg.className = 'sm bad';
   });
-  return card(t('egrcSync'), h('div', null, h('p', { class: 'sm' }, t('syncNote')), msg), {
+  // events (field incidents, finished jobs, documents, call tree) wait in a queue; show what is waiting
+  const evMsg = h('div', { class: 'sm mut' });
+  void sb.rpc('admin_egrc_event_status').then(({ data, error }) => {
+    if (error) return;
+    const d = data as { waiting: number; sent_today: number };
+    evMsg.textContent = `${sx('egrcEvents')}: ${d.sent_today} ${t('sentToday')}${d.waiting ? ` · ${d.waiting} ${t('waiting')}` : ''}`;
+    if (d.waiting > 0) evMsg.className = 'sm bad';
+  });
+  return card(t('egrcSync'), h('div', null, h('p', { class: 'sm' }, sx('egrcNote')), msg, evMsg), {
     acts: [h('button', { class: 'btn sm', onclick: async () => {
       if (!(await ensureMfa(root, again))) return;
       const { error } = await sb.rpc('admin_resend_to_egrc', {});
@@ -70,7 +80,7 @@ export function sitesView(root: HTMLElement, people: Person[], again: () => void
         h('td', { class: 'mono sm' }, x.lat != null ? `${x.radius_m} m` : '—')))))) :
       h('div', { class: 'empty' }, t('nothing')), { flush: true, acts: [h('button', { class: 'btn sm p', onclick: () => editSite(root, sites, units, people, again) }, '+ ' + sx('add'))] }));
   });
-  return [h('div', { class: 'mut sm' }, sx('note')), syncCard(root, again), box];
+  return [h('div', { class: 'mut sm' }, sx('note')), box];
 }
 
 async function editSite(root: HTMLElement, sites: Site[], units: Unit[], people: Person[], again: () => void, s?: Site) {
