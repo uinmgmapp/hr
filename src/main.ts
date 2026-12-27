@@ -11,6 +11,7 @@ import { shell, card, field, sheet } from './shared/shell';
 import { navGroups } from './shared/nav';
 import { tx, type TKey } from './text';
 import { pointsAdminView } from './points';
+import { bcpAdminView } from './bcp';
 /** Show a page that loads on its own (Points). */
 function laterNode(pr: Promise<Node[]>): Node {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
@@ -41,7 +42,7 @@ type Punch = { id: string; employee_id: string; employee_name: string; kind: 'in
 type Shift = { id: string; code: string; name: string; name_th: string | null; start_time: string; end_time: string; grace_min: number; early_min: number; days: number[]; is_default: boolean; active: boolean; day_times?: Record<string, { start: string; end: string }> };
 type Bal = { leave_type: string; name: string; name_th: string | null; allowance: number; used: number; pending: number; remaining: number };
 
-const TABS = ['dashboard', 'work', 'people', 'units', 'sites', 'leave', 'lifecycle', 'requests', 'attendance', 'points', 'settings'] as const;
+const TABS = ['dashboard', 'work', 'people', 'units', 'sites', 'leave', 'lifecycle', 'requests', 'attendance', 'points', 'bcp', 'settings'] as const;
 const SIDE: readonly string[] = ['dashboard', 'work'];
 type Tab = typeof TABS[number];
 
@@ -54,6 +55,7 @@ let emps: Emp[] = [], units: Ref[] = [], sites: Ref[] = [], access: Acc[] = [], 
 let tasks: Task[] = [], tpls: Tpl[] = [], creqs: CReq[] = [], hols: Hol[] = [], shifts: Shift[] = [];
 let filt = { q: '', status: 'current', unit: '' };
 let probDays = 119;
+let bcpCoord = false;
 let holYear = new Date().getFullYear();
 let attDay = new Date().toISOString().slice(0, 10);
 
@@ -99,6 +101,8 @@ async function start() {
 async function loadAll() {
   const hs = await sb.rpc('hr_settings');
   if (!hs.error && hs.data) probDays = Number((hs.data as Record<string, unknown>)['hr.probation_days'] ?? 119) || 119;
+  const bm = await sb.rpc('bcp_me');
+  bcpCoord = !bm.error && !!(bm.data as { coord?: boolean } | null)?.coord;
   const [e, u, s, a, lt, lr, tk, tp, cr, hl, sf] = await Promise.all([
     sb.from('employees').select('*').order('full_name'),
     sb.from('units').select('id, code, name').order('name'),
@@ -139,7 +143,7 @@ function render() {
   });
   mount(view, tab === 'units' ? [syncCard(root, render), ...unitsView(root, async () => { await loadAll(); render(); })]
     : tab === 'sites' ? sitesView(root, emps, async () => { await loadAll(); render(); }) : tab === 'dashboard' ? dashboardView() : tab === 'work' ? workView() : tab === 'people' ? peopleView()
-    : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : tab === 'settings' ? settingsView() : tab === 'points' ? laterNode(pointsAdminView(root, types, render)) : attendanceView());
+    : tab === 'leave' ? leaveView() : tab === 'lifecycle' ? lifecycleView() : tab === 'requests' ? requestsView() : tab === 'settings' ? settingsView() : tab === 'points' ? laterNode(pointsAdminView(root, types, render)) : tab === 'bcp' ? laterNode(bcpAdminView(root, !!me.access.admin || bcpCoord, render)) : attendanceView());
 }
 
 // ---------- dashboard ----------
