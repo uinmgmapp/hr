@@ -56,7 +56,7 @@ export function syncCard(root: HTMLElement, again: () => void) {
 }
 
 export function sitesView(root: HTMLElement, people: Person[], again: () => void): Node[] {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   void Promise.all([sb.from('sites').select('*').order('code'), sb.from('units').select('id, code, name, parent_id').order('code')]).then(([s, u]) => {
     if (s.error || u.error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(s.error ?? u.error))); return; }
     const sites = s.data as Site[], units = u.data as Unit[];

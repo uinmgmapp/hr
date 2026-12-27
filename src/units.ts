@@ -34,7 +34,7 @@ function indent<T extends HTMLElement>(el: T, depth: number): T { el.style.paddi
 
 /** The tab's body. again() redraws the page after a save. */
 export function unitsView(root: HTMLElement, again: () => void): Node[] {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   void sb.from('units').select('*').order('code').then(({ data, error }) => {
     if (error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(error))); return; }
     const units = data as Unit[];

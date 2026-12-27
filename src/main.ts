@@ -13,7 +13,7 @@ import { tx, type TKey } from './text';
 import { pointsAdminView } from './points';
 /** Show a page that loads on its own (Points). */
 function laterNode(pr: Promise<Node[]>): Node {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   pr.then((n) => box.replaceChildren(...n), (e) => box.replaceChildren(h('div', { class: 'banner bad' }, errText(e))));
   return box;
 }
@@ -581,7 +581,7 @@ function requestsView() {
 
 // ---------- attendance ----------
 function attendanceView() {
-  const box = h('div', null, h('div', { class: 'empty' }, '…'));
+  const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
   const day = h('input', { type: 'date', value: attDay, onchange: () => { attDay = day.value; render(); } });
   (async () => {
     const from = new Date(attDay + 'T00:00:00'), to = new Date(from.getTime() + 864e5);
