@@ -248,10 +248,33 @@ function showPerson(e: Emp) {
       if (!confirm(tx('markLeftAsk'))) return;
       try { await act('hr_mark_left', { p_employee: e.id }); close(); toast(tx('saved')); await refresh(); } catch { /* shown */ }
     } }, tx('markLeft')) : null,
+    may('people.manage') && e.id !== me.employee!.id ? h('button', { type: 'button', class: 'btn d', onclick: () => { close(); deletePerson(e); } }, tx('delPerson')) : null,
     e.status !== 'left' ? h('button', { type: 'button', class: 'btn p', onclick: () => { close(); editPerson(e); } }, tx('edit')) : null,
   ] as Node[]);
   fillBalance(bal, e);
   fillLicences(licBox, e);
+}
+
+/** Delete a person who has no history (for example invited by mistake). Anyone with history is marked as left instead. */
+async function deletePerson(e: Emp) {
+  let chk: { ok: boolean; blockers: { label: string; n: number }[] };
+  try { chk = await rpc('hr_employee_delete_check', { p_id: e.id }); } catch { return; }
+  if (!chk.ok) {
+    sheet(`${tx('delPerson')} · ${e.full_name}`, [
+      h('div', { class: 'banner warn' }, tx('delHasHistory')),
+      h('ul', { class: 'list' }, chk.blockers.map((b) => h('li', null, h('div', { class: 'grow' }, b.label), h('span', { class: 'mut sm' }, String(b.n))))),
+      h('div', { class: 'mut sm' }, e.status === 'left' ? tx('delAlreadyLeft') : tx('delUseLeft')),
+    ] as Node[], []);
+    return;
+  }
+  const why = h('textarea', { rows: 2, required: true }) as HTMLTextAreaElement;
+  const { close } = sheet(`${tx('delPerson')} · ${e.full_name}`, [
+    h('div', { class: 'banner bad' }, tx('delWarn')),
+    field(tx('delReason'), why, { full: true }),
+  ] as Node[], [h('button', { type: 'submit', class: 'btn d' }, tx('delPerson'))], async () => {
+    if (!why.value.trim()) { toast(tx('delReason'), 'err'); return; }
+    try { await act('hr_employee_delete', { p_id: e.id, p_reason: why.value }); close(); toast(tx('delDone')); await refresh(); } catch { /* shown */ }
+  });
 }
 
 /** Licences and certificates the Training platform keeps for this person. */
