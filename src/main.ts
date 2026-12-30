@@ -255,7 +255,7 @@ function showPerson(e: Emp) {
       if (!confirm(tx('markLeftAsk'))) return;
       try { await act('hr_mark_left', { p_employee: e.id }); close(); toast(tx('saved')); await refresh(); } catch { /* shown */ }
     } }, tx('markLeft')) : null,
-    may('people.manage') && e.id !== me.employee!.id ? h('button', { type: 'button', class: 'btn d', onclick: () => { close(); deletePerson(e); } }, tx('delPerson')) : null,
+    may('people.delete') && e.id !== me.employee!.id ? h('button', { type: 'button', class: 'btn d', onclick: () => { close(); deletePerson(e); } }, tx('delPerson')) : null,
     e.status !== 'left' ? h('button', { type: 'button', class: 'btn p', onclick: () => { close(); editPerson(e); } }, tx('edit')) : null,
   ] as Node[]);
   fillBalance(bal, e);
