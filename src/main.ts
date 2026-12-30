@@ -22,7 +22,7 @@ function laterNode(pr: Promise<Node[]>): Node {
 
 // ---------- types ----------
 type Emp = {
-  id: string; employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string; phone: string | null;
+  id: string; employee_no: string | null; full_name: string; full_name_th: string | null; nickname: string | null; email: string | null; phone: string | null;
   unit_id: string | null; position: string | null; supervisor_id: string | null; status: string; joined_on: string | null; left_on: string | null;
   has_account: boolean; employment_type: string | null; probation_end: string | null; contract_end: string | null; site_id: string | null;
   photo_path: string | null; shift_id: string | null;
@@ -217,7 +217,7 @@ function peopleView() {
         h('td', null, h('div', null, e.full_name, e.nickname ? h('span', { class: 'mut' }, ` (${e.nickname})`) : null), h('div', { class: 'xs mut' }, [e.employee_no, e.email].filter(Boolean).join(' · '))),
         h('td', { class: 'sm' }, uname(e.unit_id)), h('td', { class: 'sm' }, e.position ?? ''),
         h('td', { class: 'sm' }, e.employment_type ? tx(e.employment_type as TKey) : ''),
-        h('td', null, statusPill(e), e.status !== 'left' && !e.has_account ? [' ', h('span', { class: 'pill' }, tx('noAccount'))] : null)))))) : h('div', { class: 'empty' }, tx('nothing')), { flush: true }),
+        h('td', null, statusPill(e), e.status !== 'left' && !e.has_account ? [' ', h('span', { class: 'pill' }, tx('noAccount'))] : null, !e.email && e.status !== 'left' ? [' ', h('span', { class: 'pill' }, tx('noEmailPill'))] : null)))))) : h('div', { class: 'empty' }, tx('nothing')), { flush: true }),
   ];
 }
 
@@ -246,8 +246,11 @@ function showPerson(e: Emp) {
     h('div', { class: 'dsec' }, tx('licTitle')), licBox,
     mine.length ? [h('div', { class: 'dsec' }, tx('checklist')), taskList(mine, false)] : null,
   ] as Node[], [
-    e.status !== 'left' && !e.has_account ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(e) }, tx('inviteLink')) : null,
-    e.status !== 'left' && !e.has_account ? h('button', { type: 'button', class: 'btn', onclick: () => inviteEmail(e) }, tx('inviteEmail')) : null,
+    e.email && e.status !== 'left' && !e.has_account ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(e) }, tx('inviteLink')) : null,
+    e.email && e.status !== 'left' && !e.has_account ? h('button', { type: 'button', class: 'btn', onclick: () => inviteEmail(e) }, tx('inviteEmail')) : null,
+    // staff without email sign in with their employee ID: HR shows a one-time QR to set (or reset) the password
+    !e.email && e.employee_no && e.status !== 'left' && may('people.invite') && e.id !== me.employee!.id
+      ? h('button', { type: 'button', class: 'btn', onclick: () => { close(); void setupQr(e); } }, e.has_account ? tx('resetPw') : tx('setupQr')) : null,
     e.status === 'active' ? h('button', { type: 'button', class: 'btn', onclick: () => phoneCode(e) }, tx('phoneCode')) : null,
     h('button', { type: 'button', class: 'btn ghost', onclick: () => void phoneLog(e) }, tx('pcHistory')),
     e.status !== 'left' && !e.left_on ? h('button', { type: 'button', class: 'btn', onclick: () => { close(); offboard(e); } }, tx('offboard')) : null,
@@ -316,7 +319,7 @@ function editPerson(e?: Emp) {
   const pOpts = (sel?: string | null) => [opt('', tx('none'), !sel), ...emps.filter((x) => x.status !== 'left' && x.id !== e?.id).map((x) => opt(x.id, x.full_name, x.id === sel))];
   const f = {
     full_name: h('input', { value: e?.full_name ?? '', required: true }), full_name_th: h('input', { value: e?.full_name_th ?? '' }),
-    nickname: h('input', { value: e?.nickname ?? '' }), email: h('input', { type: 'email', value: e?.email ?? '', required: true }),
+    nickname: h('input', { value: e?.nickname ?? '' }), email: h('input', { type: 'email', value: e?.email ?? '' }),
     phone: h('input', { type: 'tel', value: e?.phone ?? '' }), employee_no: h('input', { value: e?.employee_no ?? '' }),
     unit_id: h('select', null, opt('', tx('none'), !e?.unit_id), units.map((u) => opt(u.id, u.name, u.id === e?.unit_id))),
     site_id: h('select', null, opt('', tx('none'), !e?.site_id), sites.map((s) => opt(s.id, `${s.code} · ${s.name}`, s.id === e?.site_id))),
@@ -342,7 +345,7 @@ function editPerson(e?: Emp) {
   const { close } = sheet(e ? `${tx('edit')} · ${e.full_name}` : tx('add'), [
     h('div', { class: 'mut sm' }, tx('mfa')),
     h('div', { class: 'fg' },
-      field(tx('name'), f.full_name), field(tx('nameTh'), f.full_name_th), field(tx('nickname'), f.nickname), field(tx('email'), f.email),
+      field(tx('name'), f.full_name), field(tx('nameTh'), f.full_name_th), field(tx('nickname'), f.nickname), field(tx('email'), f.email, { help: tx('emailHelp') }),
       field(tx('phone'), f.phone), field(tx('empNo'), f.employee_no), field(tx('unit'), f.unit_id), field(tx('position'), f.position),
       field(tx('supervisor'), f.supervisor_id), field(tx('site'), f.site_id), field(tx('empType'), f.employment_type), field(tx('joined'), f.joined_on),
       field(tx('probationEnd'), f.probation_end), field(tx('contractEnd'), f.contract_end)),
@@ -431,6 +434,25 @@ async function toJpeg(f: File): Promise<Blob> {
 }
 
 // ---------- invites ----------
+async function setupQr(e: Emp) {
+  if (!(await ensureMfa(root, render))) return;
+  const { data, error } = await sb.functions.invoke('staff-auth', { body: { mode: 'setup', employee: e.id } });
+  const err = error ? await fnError(error) : (data as { error?: string })?.error;
+  if (err) { toast(err, 'err'); return; }
+  const r = data as { token: string; kind: string; expires_at: string };
+  const url = `${location.origin}/field/#setup=${r.token}`;
+  const qr = h('div', { class: 'qrbox' });
+  qr.innerHTML = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+  const { close } = sheet(`${tx('setupFor')} ${e.full_name}`, [
+    h('ol', { class: 'steps' },
+      h('li', null, tx('setupS1'), qr),
+      h('li', null, tx('setupS2').replace('{id}', e.employee_no ?? '')),
+      h('li', null, tx('setupS3'))),
+    h('p', { class: 'xs mut' }, tx('setupHelp')),
+  ], [h('button', { type: 'button', class: 'btn p', onclick: async () => { close(); await loadAll(); render(); const f = emps.find((x) => x.id === e.id); void phoneCode(f ?? e); } }, tx('setupNext'))]);
+  void loadAll();
+}
+
 async function inviteLink(e: Emp) {
   if (!(await ensureMfa(root, render))) return;
   const { data, error } = await sb.functions.invoke('core-invite', { body: { email: e.email, mode: 'link' } });
