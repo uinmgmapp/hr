@@ -95,7 +95,12 @@ async function start() {
     notice(root, tx('title'), tx('noAccess'), h('a', { class: 'go', href: '../' }, t('home2'))); return;
   }
   await loadAll();
+  // Search opens a person with #open=<id>
+  const oid = /^#open=([0-9a-f-]{36})$/.exec(location.hash)?.[1];
+  const oe = oid ? emps.find((e) => e.id === oid) : undefined;
+  if (oid) { tab = 'people'; history.replaceState(null, '', '#people'); }
   render();
+  if (oe) showPerson(oe);
 }
 
 async function loadAll() {
