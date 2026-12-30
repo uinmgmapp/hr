@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import './shared/fonts';
 import './shared/styles.css';
 import './app.css';
@@ -248,6 +249,7 @@ function showPerson(e: Emp) {
     e.status !== 'left' && !e.has_account ? h('button', { type: 'button', class: 'btn', onclick: () => inviteLink(e) }, tx('inviteLink')) : null,
     e.status !== 'left' && !e.has_account ? h('button', { type: 'button', class: 'btn', onclick: () => inviteEmail(e) }, tx('inviteEmail')) : null,
     e.status === 'active' ? h('button', { type: 'button', class: 'btn', onclick: () => phoneCode(e) }, tx('phoneCode')) : null,
+    h('button', { type: 'button', class: 'btn ghost', onclick: () => void phoneLog(e) }, tx('pcHistory')),
     e.status !== 'left' && !e.left_on ? h('button', { type: 'button', class: 'btn', onclick: () => { close(); offboard(e); } }, tx('offboard')) : null,
     e.status !== 'left' && e.left_on && e.id !== me.employee!.id ? h('button', { type: 'button', class: 'btn', onclick: async () => {
       if (!confirm(tx('markLeftAsk'))) return;
@@ -462,8 +464,29 @@ async function fnError(error: unknown): Promise<string> {
 async function phoneCode(e: Emp) {
   try {
     const r = await act<{ code: string; expires_at: string }>('activation_code_new', { p_employee: e.id });
-    sheet(`${tx('codeFor')} ${e.full_name}`, [h('div', { class: 'code6' }, r.code), h('div', { class: 'mut sm' }, tx('codeHelp'))], []);
+    // First field app setup: QR code to open the field app, the steps, then the code. Every code is logged.
+    const url = location.origin + '/field/';
+    const qr = h('div', { class: 'qrbox' });
+    qr.innerHTML = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    sheet(`${tx('codeFor')} ${e.full_name}`, [
+      h('ol', { class: 'steps' },
+        h('li', null, tx('pcS1'), qr, h('div', { class: 'xs mut mono' }, url)), h('li', null, tx('pcS2')), h('li', null, tx('pcS3')),
+        h('li', null, tx('pcS4'), h('div', { class: 'code6' }, r.code))),
+      h('div', { class: 'mut sm' }, tx('codeHelp')), h('p', { class: 'xs mut' }, tx('pcLogged'))], []);
   } catch { /* shown */ }
+}
+
+type PLog = { issued_at: string; issued_as: string; issued_by: string | null; used_at: string | null; device: string | null; outcome: string | null; note: string | null };
+async function phoneLog(e: Emp) {
+  const { data, error } = await sb.rpc('phone_code_log', { p_employee: e.id });
+  if (error) { toast(errText(error), 'err'); return; }
+  const list = (data ?? []) as PLog[];
+  const as = (k: string) => k === 'hr' ? tx('pcAsHr') : k === 'admin' ? tx('pcAsAdmin') : k === 'supervisor' ? tx('pcAsSup') : tx('pcAsSelf');
+  sheet(`${tx('pcHistory')} · ${e.full_name}`, [list.length ? h('ul', { class: 'list' }, list.map((l) => h('li', null,
+    h('div', { class: 'grow' }, h('div', null, `${fmtDateTime(l.issued_at, lang)} · ${l.issued_by ?? '—'} (${as(l.issued_as)})`),
+      h('div', { class: 'xs mut' }, l.used_at ? `${l.device ?? '—'} · ${fmtDateTime(l.used_at, lang)}${l.note ? ' · ' + l.note : ''}` : '')),
+    h('span', { class: `pill ${l.outcome === 'activated' ? 'grn' : l.outcome === 'refused' ? 'red' : ''}` },
+      l.outcome === 'activated' ? tx('pcActivated') : l.outcome === 'refused' ? tx('pcRefused') : tx('pcUnused'))))) : h('div', { class: 'empty' }, tx('pcNone'))], []);
 }
 
 // ---------- leaving ----------
