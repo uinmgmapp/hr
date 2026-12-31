@@ -1,7 +1,7 @@
 // HR > Sites: the company's sites (moved here from Admin with Units): name, type, status, unit, address, the clock-in fence,
 // gate code and who works there. Saving needs HR access and two-step sign-in; every change goes to eGRC straight away
 // (database trigger). Facility keeps its own site details (equipment, contacts, landlord) in the Facility app.
-import { sb, errText } from './shared/supabase';
+import { sb, errText, owners, keptIn } from './shared/supabase';
 import { ensureMfa } from './shared/auth';
 import { h, toast } from './shared/ui';
 import { t, lang } from './shared/i18n';
@@ -67,23 +67,25 @@ export function syncCard(root: HTMLElement, again: () => void) {
 
 export function sitesView(root: HTMLElement, people: Person[], again: () => void): Node[] {
   const box = h('div', null, h('div', { class: 'empty' }, h('span', { class: 'spin sm', role: 'status', 'aria-label': '…' })));
-  void Promise.all([sb.from('sites').select('*').order('code'), sb.from('units').select('id, code, name, parent_id').order('code')]).then(([s, u]) => {
+  void Promise.all([sb.from('sites').select('*').order('code'), sb.from('units').select('id, code, name, parent_id').order('code'), owners()]).then(([s, u, o]) => {
+    // sites belong to Facility while it is on; HR keeps clock-in members and gate codes either way
+    const ro = Boolean(o.sites) && o.sites !== 'hr';
     if (s.error || u.error) { box.replaceChildren(h('div', { class: 'banner bad' }, errText(s.error ?? u.error))); return; }
     const sites = s.data as Site[], units = u.data as Unit[];
-    box.replaceChildren(card(`${sx('sites')} (${sites.length})`, sites.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
+    box.replaceChildren(ro ? h('div', { class: 'banner info' }, keptIn(o.sites, lang)) : '', card(`${sx('sites')} (${sites.length})`, sites.length ? h('div', { class: 'tw' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, t('code')), h('th', null, t('name')), h('th', null, t('unit')), h('th', null, t('status')), h('th', null, t('fence')))),
-      h('tbody', null, sites.map((x) => h('tr', { class: 'r', onclick: () => editSite(root, sites, units, people, again, x) },
+      h('tbody', null, sites.map((x) => h('tr', { class: 'r', onclick: () => editSite(root, sites, units, people, again, x, ro) },
         h('td', null, h('span', { class: 'ref' }, x.code)),
         h('td', null, h('div', null, lang === 'th' && x.name_th ? x.name_th : x.name), h('div', { class: 'mut xs' }, x.site_type ?? '')),
         h('td', { class: 'sm' }, units.find((y) => y.id === x.unit_id)?.name ?? ''),
         h('td', null, statusOf(x.status)),
         h('td', { class: 'mono sm' }, x.lat != null ? `${x.radius_m} m` : '—')))))) :
-      h('div', { class: 'empty' }, t('nothing')), { flush: true, acts: [h('button', { class: 'btn sm p', onclick: () => editSite(root, sites, units, people, again) }, '+ ' + sx('add'))] }));
+      h('div', { class: 'empty' }, t('nothing')), { flush: true, acts: ro ? [] : [h('button', { class: 'btn sm p', onclick: () => editSite(root, sites, units, people, again) }, '+ ' + sx('add'))] }));
   });
   return [h('div', { class: 'mut sm' }, sx('note')), box];
 }
 
-async function editSite(root: HTMLElement, sites: Site[], units: Unit[], people: Person[], again: () => void, s?: Site) {
+async function editSite(root: HTMLElement, sites: Site[], units: Unit[], people: Person[], again: () => void, s?: Site, ro = false) {
   const code = h('input', { value: s?.code ?? '', required: s ? true : undefined, placeholder: s ? '' : 'SITE-' + String(Math.max(0, ...sites.map((x) => +(x.code.match(/^SITE-(\d+)$/)?.[1] ?? 0))) + 1).padStart(3, '0') });
   const name = h('input', { value: s?.name ?? '', required: true });
   const nameTh = h('input', { value: s?.name_th ?? '' });
@@ -97,6 +99,7 @@ async function editSite(root: HTMLElement, sites: Site[], units: Unit[], people:
   const province = h('input', { value: s?.province ?? '' });
   const postcode = h('input', { value: s?.postcode ?? '' });
   const country = h('input', { value: s?.country ?? 'Thailand' });
+  if (ro) for (const el of [code, name, nameTh, lat, lng, radius, unit, stype, status, address, province, postcode, country]) (el as HTMLInputElement).disabled = true;
   const gate = h('span', { class: 'ref' }, '');
   const memberBox = h('div', { class: 'checks' });
   const call = async (fn: string, args: Record<string, unknown>) => {
@@ -124,7 +127,7 @@ async function editSite(root: HTMLElement, sites: Site[], units: Unit[], people:
       field(t('province'), province), field(t('postcode'), postcode), field(t('country'), country)),
     h('div', { class: 'dsec' }, t('fence')),
     h('div', { class: 'fg' }, field(t('lat'), lat), field(t('lng'), lng), field(t('radius'), radius)),
-    h('button', { type: 'button', class: 'lnk', onclick: () => navigator.geolocation.getCurrentPosition((p) => {
+    ro ? h('div', { class: 'banner info' }, keptIn('facility', lang)) : h('button', { type: 'button', class: 'lnk', onclick: () => navigator.geolocation.getCurrentPosition((p) => {
       lat.value = p.coords.latitude.toFixed(6); lng.value = p.coords.longitude.toFixed(6);
     }, (err) => toast(err.message, 'err'), { enableHighAccuracy: true, timeout: 15000 }) }, t('useMyLocation')),
     ...(s ? [h('div', null,
@@ -134,7 +137,8 @@ async function editSite(root: HTMLElement, sites: Site[], units: Unit[], people:
         gate.textContent = (await call('admin_new_gate_code', { p_site: s.id })) as string;
       } }, t('newCode'))),
       h('div', { class: 'dsec' }, t('members')), memberBox)] : []),
-  ], [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
+  ], ro ? [] : [h('button', { type: 'submit', class: 'btn p' }, t('save'))], async () => {
+    if (ro) return;
     if (!(await ensureMfa(root, again))) return;
     try {
       await call('admin_save_site', { p: { id: s?.id, code: code.value.trim(), name: name.value.trim(), name_th: nameTh.value.trim(),
